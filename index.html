@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Desempenho da loja</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- Barra superior -->
+    <div class="top-handle"><span></span></div>
+
+    <!-- Cabeçalho -->
+    <header class="header">
+      <button class="back-btn" type="button" aria-label="Voltar">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+      </button>
+      <h1 id="page-title">Desempenho da loja</h1>
+    </header>
+
+    <!-- Abas Vendas / Produto -->
+    <nav class="main-tabs">
+      <div class="main-tab active" data-tab="vendas">Vendas</div>
+      <div class="main-tab" data-tab="produto">Produto</div>
+    </nav>
+
+    <div class="section-divider"></div>
+
+    <!-- Período de tempo (compartilhado) -->
+    <section class="section">
+      <div class="period-header">
+        <div>
+          <span class="period-title">Período de tempo</span>
+          <span class="period-time" id="period-time-label">23:34 (GMT-3)</span>
+        </div>
+        <div class="filter-dropdown">
+          Produto Pago
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </div>
+      </div>
+
+      <div class="period-pills">
+        <button class="pill-btn active" type="button">Tempo Real</button>
+        <button class="pill-btn" type="button">Ontem</button>
+        <button class="pill-btn" type="button">Últimos 7 Dias</button>
+        <button class="pill-btn" type="button">Últimos 30 Dias</button>
+        <button class="pill-btn" type="button">Por Dia</button>
+        <button class="pill-btn" type="button">Por Semana</button>
+        <button class="pill-btn" id="btn-por-mes" type="button">Por Mês</button>
+      </div>
+    </section>
+
+    <div class="section-divider"></div>
+
+    <!-- VISÃO: VENDAS -->
+    <div id="view-vendas">
+      <!-- Métricas Principais + Gráfico -->
+      <section class="section">
+        <h2 class="section-title">Métricas Principais</h2>
+
+        <div class="metrics-grid">
+          <div class="metric-card active" data-metric="sales">
+            <div>
+              <div class="metric-label">Vendas</div>
+              <div class="metric-value" id="metric-sales">R$0</div>
+            </div>
+            <div class="metric-dash" id="delta-sales">-</div>
+            <div class="help-icon">?</div>
+          </div>
+
+          <div class="metric-card" data-metric="orders">
+            <div>
+              <div class="metric-label">Pedidos</div>
+              <div class="metric-value" id="metric-orders">0</div>
+            </div>
+            <div class="metric-dash" id="delta-orders">-</div>
+          </div>
+
+          <div class="metric-card" data-metric="avg-order">
+            <div>
+              <div class="metric-label">Vendas por Pedido</div>
+              <div class="metric-value" id="metric-avg-order">R$0</div>
+            </div>
+            <div class="metric-dash" id="delta-avg-order">-</div>
+          </div>
+
+          <div class="metric-card" data-metric="buyers">
+            <div>
+              <div class="metric-label">Compradores</div>
+              <div class="metric-value" id="metric-buyers">0</div>
+            </div>
+            <div class="metric-dash" id="delta-buyers">-</div>
+          </div>
+
+          <div class="metric-card" data-metric="sales-per-buyer">
+            <div>
+              <div class="metric-label">Vendas por comprador</div>
+              <div class="metric-value" id="metric-sales-per-buyer">R$0</div>
+            </div>
+            <div class="metric-dash" id="delta-sales-per-buyer">-</div>
+          </div>
+
+          <div class="metric-card" data-metric="conversion">
+            <div>
+              <div class="metric-label">Taxa de Conversão de Pedidos</div>
+              <div class="metric-value" id="metric-conversion">0%</div>
+            </div>
+            <div class="metric-dash" id="delta-conversion">-</div>
+          </div>
+        </div>
+
+        <!-- Gráfico SVG Fiel -->
+        <div class="chart-container">
+          <svg class="chart-svg" id="panel-chart" viewBox="0 0 840 220" preserveAspectRatio="none">
+            <line x1="40" y1="20" x2="820" y2="20" stroke="#f0f0f0" stroke-width="1" />
+            <line x1="40" y1="52" x2="820" y2="52" stroke="#f0f0f0" stroke-width="1" />
+            <line x1="40" y1="84" x2="820" y2="84" stroke="#f0f0f0" stroke-width="1" />
+            <line x1="40" y1="116" x2="820" y2="116" stroke="#f0f0f0" stroke-width="1" />
+            <line x1="40" y1="148" x2="820" y2="148" stroke="#f0f0f0" stroke-width="1" />
+            <line x1="40" y1="180" x2="820" y2="180" stroke="#e0e0e0" stroke-width="1" />
+
+            <text id="y-label-5" x="20" y="24" font-size="11" fill="#555" text-anchor="end">5</text>
+            <text id="y-label-4" x="20" y="56" font-size="11" fill="#555" text-anchor="end">4</text>
+            <text id="y-label-3" x="20" y="88" font-size="11" fill="#555" text-anchor="end">3</text>
+            <text id="y-label-2" x="20" y="120" font-size="11" fill="#555" text-anchor="end">2</text>
+            <text id="y-label-1" x="20" y="152" font-size="11" fill="#555" text-anchor="end">1</text>
+            <text id="y-label-0" x="20" y="184" font-size="11" fill="#555" text-anchor="end">0</text>
+
+            <polyline id="chart-line" points="55,180 778,180" fill="none" stroke="#ee4d2d" stroke-width="1.5" />
+            <circle id="chart-dot" cx="778" cy="180" r="4" fill="#ee4d2d" />
+
+            <text x="55" y="204" font-size="11" fill="#555" text-anchor="middle">00:00</text>
+            <text x="180" y="204" font-size="11" fill="#555" text-anchor="middle">04:00</text>
+            <text x="305" y="204" font-size="11" fill="#555" text-anchor="middle">08:00</text>
+            <text x="430" y="204" font-size="11" fill="#555" text-anchor="middle">12:00</text>
+            <text x="555" y="204" font-size="11" fill="#555" text-anchor="middle">16:00</text>
+            <text x="680" y="204" font-size="11" fill="#555" text-anchor="middle">20:00</text>
+            <text x="805" y="204" font-size="11" fill="#555" text-anchor="middle">00:00</text>
+          </svg>
+        </div>
+      </section>
+
+      <div class="section-divider"></div>
+
+      <!-- Fontes de Tráfego -->
+      <section class="section">
+        <div class="traffic-header">
+          <h2 class="section-title" style="margin-bottom: 0;">Fontes de Tráfego</h2>
+          <div class="filter-dropdown">
+            Ordenar Por Vendas
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </div>
+        </div>
+
+        <div class="traffic-tabs">
+          <div class="traffic-tab active" data-source="product_card">Card do Produto</div>
+          <div class="traffic-tab" data-source="lives">Lives</div>
+          <div class="traffic-tab" data-source="seller_video">Vídeo do Vendedor</div>
+          <div class="traffic-tab" data-source="affiliate">Afiliado Shopee</div>
+          <div class="traffic-tab" data-source="ads">Shopee Ads</div>
+        </div>
+
+        <div class="traffic-summary">
+          <div>
+            <span id="traffic-label">Card do Produto</span> Vendas
+            <span class="help-icon-inline">?</span>
+          </div>
+          <div class="traffic-summary-value" id="traffic-sales-value">R$0</div>
+        </div>
+
+        <div class="empty-box" id="traffic-sales-box">
+          <div class="empty-box-title">Análise por vendas</div>
+          <div class="empty-box-text" id="traffic-sales-empty">Nenhuma Fonte Encontrada</div>
+        </div>
+
+        <div class="empty-box" id="traffic-product-box" style="margin-bottom: 0;">
+          <div class="empty-box-title">Análise por produto</div>
+          <div class="empty-box-text" id="traffic-product-empty">Nenhum Produto Encontrado</div>
+        </div>
+      </section>
+
+      <div class="section-divider"></div>
+
+      <!-- Dados de desempenho -->
+      <section class="section">
+        <div class="perf-header">
+          <h2 class="section-title" style="margin-bottom: 0;">
+            Dados de desempenho
+            <span class="help-icon-inline">?</span>
+          </h2>
+          <span class="perf-note">Baseado em dados das últimas 4 semanas.</span>
+        </div>
+
+        <div class="perf-grid">
+          <div class="perf-item">
+            <div class="perf-value" id="perf-rating">0<span>/ 5</span></div>
+            <div class="perf-label">
+              Avaliação da loja
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </div>
+          </div>
+
+          <div class="perf-item">
+            <div class="perf-value blue" id="perf-health">Excelente</div>
+            <div class="perf-label">
+              Desempenho da Conta
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </div>
+          </div>
+
+          <div class="perf-item">
+            <div class="perf-value" id="perf-seller">Non PS</div>
+            <div class="perf-label">
+              Vendedor Indicado
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- VISÃO: PRODUTO -->
+    <div id="view-produto" class="hidden">
+      <!-- Métricas Principais de Produto + Gráfico -->
+      <section class="section">
+        <h2 class="section-title">Métricas Principais</h2>
+
+        <div class="metrics-grid">
+          <div class="metric-card active" data-prod-metric="visitors">
+            <div>
+              <div class="metric-label">Visitantes</div>
+              <div class="metric-value" id="prod-metric-visitors">0</div>
+            </div>
+            <div class="metric-dash">-</div>
+            <div class="help-icon">?</div>
+          </div>
+
+          <div class="metric-card" data-prod-metric="cart-visitors">
+            <div>
+              <div class="metric-label">Visitantes que adicionaram ao carrinho</div>
+              <div class="metric-value" id="prod-metric-cart-visitors">0</div>
+            </div>
+            <div class="metric-dash">-</div>
+          </div>
+
+          <div class="metric-card" data-prod-metric="cart-rate">
+            <div>
+              <div class="metric-label">% de adição ao carrinho</div>
+              <div class="metric-value" id="prod-metric-cart-rate">0%</div>
+            </div>
+            <div class="metric-dash">-</div>
+          </div>
+
+          <div class="metric-card" data-prod-metric="paid-buyers">
+            <div>
+              <div class="metric-label">Compradores com pedidos pagos</div>
+              <div class="metric-value" id="prod-metric-paid-buyers">0</div>
+            </div>
+            <div class="metric-dash">-</div>
+          </div>
+
+          <div class="metric-card" data-prod-metric="items-per-order">
+            <div>
+              <div class="metric-label">Item por pedidos pagos</div>
+              <div class="metric-value" id="prod-metric-items-per-order">0</div>
+            </div>
+            <div class="metric-dash">-</div>
+          </div>
+
+          <div class="metric-card" data-prod-metric="paid-conversion">
+            <div>
+              <div class="metric-label">% de conversão de pedidos pagos</div>
+              <div class="metric-value" id="prod-metric-paid-conversion">0%</div>
+            </div>
+            <div class="metric-dash">-</div>
+          </div>
+        </div>
+
+        <!-- Gráfico SVG Produto -->
+        <div class="chart-container">
+          <svg class="chart-svg" id="prod-chart" viewBox="0 0 840 220" preserveAspectRatio="none">
+            <line x1="40" y1="20" x2="820" y2="20" stroke="#f0f0f0" stroke-width="1" />
+            <line x1="40" y1="52" x2="820" y2="52" stroke="#f0f0f0" stroke-width="1" />
+            <line x1="40" y1="84" x2="820" y2="84" stroke="#f0f0f0" stroke-width="1" />
+            <line x1="40" y1="116" x2="820" y2="116" stroke="#f0f0f0" stroke-width="1" />
+            <line x1="40" y1="148" x2="820" y2="148" stroke="#f0f0f0" stroke-width="1" />
+            <line x1="40" y1="180" x2="820" y2="180" stroke="#e0e0e0" stroke-width="1" />
+
+            <text id="prod-y-5" x="20" y="24" font-size="11" fill="#555" text-anchor="end">5</text>
+            <text id="prod-y-4" x="20" y="56" font-size="11" fill="#555" text-anchor="end">4</text>
+            <text id="prod-y-3" x="20" y="88" font-size="11" fill="#555" text-anchor="end">3</text>
+            <text id="prod-y-2" x="20" y="120" font-size="11" fill="#555" text-anchor="end">2</text>
+            <text id="prod-y-1" x="20" y="152" font-size="11" fill="#555" text-anchor="end">1</text>
+            <text id="prod-y-0" x="20" y="184" font-size="11" fill="#555" text-anchor="end">0</text>
+
+            <polyline id="prod-chart-line" points="55,180 778,180" fill="none" stroke="#ee4d2d" stroke-width="1.5" />
+            <circle id="prod-chart-dot" cx="778" cy="180" r="4" fill="#ee4d2d" />
+
+            <text x="55" y="204" font-size="11" fill="#555" text-anchor="middle">00:00</text>
+            <text x="180" y="204" font-size="11" fill="#555" text-anchor="middle">04:00</text>
+            <text x="305" y="204" font-size="11" fill="#555" text-anchor="middle">08:00</text>
+            <text x="430" y="204" font-size="11" fill="#555" text-anchor="middle">12:00</text>
+            <text x="555" y="204" font-size="11" fill="#555" text-anchor="middle">16:00</text>
+            <text x="680" y="204" font-size="11" fill="#555" text-anchor="middle">20:00</text>
+            <text x="805" y="204" font-size="11" fill="#555" text-anchor="middle">00:00</text>
+          </svg>
+        </div>
+      </section>
+
+      <div class="section-divider"></div>
+
+      <!-- Seção Produtos -->
+      <section class="section">
+        <div class="traffic-header">
+          <h2 class="section-title" style="margin-bottom: 0;">Produtos</h2>
+          <div class="filter-dropdown">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+            </svg>
+            Categoria
+          </div>
+        </div>
+
+        <div class="prod-tabs">
+          <div class="prod-tab active">Melhor desempenho</div>
+          <div class="prod-tab">Recém listados</div>
+          <div class="prod-tab">Estratégia de Anúncios</div>
+        </div>
+
+        <div class="empty-products">
+          <div class="empty-bag-icon" aria-hidden="true">
+            <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#999999" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <path d="M16 10a4 4 0 0 1-8 0"></path>
+            </svg>
+          </div>
+          <div class="empty-products-title">Nenhum produto listado</div>
+          <div class="empty-products-sub">Adicione produtos para gerar tráfego.</div>
+          <button type="button" class="add-product-btn">Adicionar Novo Produto</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Rodapé -->
+    <footer class="footer">
+      <div class="footer-text">Para dados mais detalhados, por favor visite o Seller Centre versão Web.</div>
+      <div class="shopee-brand">
+        <div class="bag-icon">S</div>
+        <span><strong>Shopee</strong> Seller Center</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modal de Edição Oculto (abre com duplo clique em "Por Mês") -->
+  <div class="modal-backdrop" id="editor-modal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h3 id="modal-title">Configurar valores do painel</h3>
+        <button class="modal-close" id="close-editor-btn" type="button" aria-label="Fechar">✕</button>
+      </div>
+
+      <form id="editor-form" class="modal-body">
+        <div class="form-row">
+          <label for="input-sales">Vendas (R$)</label>
+          <input id="input-sales" type="text" inputmode="decimal" placeholder="2335,26" />
+        </div>
+
+        <div class="form-row">
+          <label for="input-orders">Pedidos</label>
+          <input id="input-orders" type="number" min="0" step="1" placeholder="26" />
+        </div>
+
+        <div class="form-row">
+          <label for="input-visits">Visitas / Cliques (para conversão)</label>
+          <input id="input-visits" type="number" min="0" step="1" placeholder="950" />
+        </div>
+
+        <div class="form-row">
+          <label for="input-repeat-rate">Taxa de recompra dos compradores (%)</label>
+          <input id="input-repeat-rate" type="number" min="0" max="60" step="1" placeholder="8" />
+        </div>
+
+        <div class="form-row">
+          <label for="input-commission-rate">Comissão / Taxa estimada (%)</label>
+          <input id="input-commission-rate" type="number" min="0" max="40" step="0.5" placeholder="14" />
+        </div>
+
+        <div class="form-row">
+          <label for="input-time-label">Horário exibido</label>
+          <input id="input-time-label" type="text" placeholder="23:34 (GMT-3)" />
+        </div>
+
+        <div class="preview-box" id="commission-preview">
+          <span>Líquido estimado após comissão:</span>
+          <strong id="net-sales-preview">R$0,00</strong>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="reset-data-btn">Zerar painel</button>
+          <button type="submit" class="btn-primary">Aplicar valores</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
