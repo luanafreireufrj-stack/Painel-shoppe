@@ -6,7 +6,7 @@
   const LAYOUT_KEY = "painel_ao_vivo_layout_v1";
 
   const DEFAULT_LAYOUT = {
-    shopeeSize: 28,
+    shopeeSize: 40,
     bagSize: 190,
     bagPosX: 22,
     cardScale: 100
@@ -16,9 +16,11 @@
   const RANDOM_INTERVAL_POOL_SEC = [30, 240, 420, 120, 300, 180, 360];
 
   let layoutSettings = loadLayoutSettings();
+  let climbRafId = null;
+  let hintTimeoutId = null;
 
   function makeThumbSvg(bg, fg, label) {
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='6' fill='${bg}'/><circle cx='32' cy='26' r='13' fill='${fg}' opacity='0.22'/><path d='M20 48c3-7 9-10 12-10s9 3 12 10' fill='${fg}' opacity='0.35'/><text x='32' y='30' text-anchor='middle' font-family='Roboto,sans-serif' font-size='11' font-weight='700' fill='${fg}'>${label}</text></svg>`;
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='8' fill='${bg}'/><rect x='14' y='18' width='36' height='32' rx='5' fill='${fg}' opacity='0.18'/><path d='M24 18v-4a8 8 0 0 1 16 0v4' stroke='${fg}' stroke-width='3' fill='none'/><text x='32' y='40' text-anchor='middle' font-family='Roboto,sans-serif' font-size='11' font-weight='700' fill='${fg}'>${label}</text></svg>`;
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
   }
 
@@ -156,10 +158,10 @@
   }
 
   function getPeriodWeight(hour) {
-    if (hour < 6) return 0.12;      // madrugada bem baixa
-    if (hour < 12) return 0.55;     // manhã moderada
-    if (hour < 18) return 1.15;     // tarde maior
-    return 1.95;                    // noite bem maior
+    if (hour < 6) return 0.12;
+    if (hour < 12) return 0.55;
+    if (hour < 18) return 1.15;
+    return 1.95;
   }
 
   function generateRealisticDayMetrics() {
@@ -181,17 +183,13 @@
     for (let h = 0; h <= currentHour; h++) {
       const weight = getPeriodWeight(h);
       const frac = h === currentHour ? Math.max(0.25, currentMin / 60) : 1;
-      const ordersInHour = Math.max(
-        h >= 7 ? 1 : 0,
-        Math.round((1 + Math.random() * 3.2) * weight * frac)
-      );
+      const ordersInHour = Math.max(h >= 7 ? 1 : 0, Math.round((1 + Math.random() * 3.2) * weight * frac));
 
       let hourGross = 0;
       for (let i = 0; i < ordersInHour; i++) {
         const qty = Math.random() < 0.72 ? 1 : randomInt(2, 3);
         const periodFactor = h < 12 ? 0.85 : h < 18 ? 1.05 : 1.2;
-        const rawPrice = randomInt(minP, maxP) * periodFactor;
-        const unitPrice = Math.max(minP, Number(rawPrice.toFixed(2)));
+        const unitPrice = Math.max(minP, Number((randomInt(minP, maxP) * periodFactor).toFixed(2)));
         const gross = Number((unitPrice * qty).toFixed(2));
         const fee = calcCommission(unitPrice, qty, state.feeProfile, state.customFee);
 
@@ -203,26 +201,83 @@
       }
 
       hourlySales[h] = Number(hourGross.toFixed(2));
-      const visitorsInHour = Math.round((ordersInHour * randomInt(14, 28)) * (h >= 18 ? 1.15 : 1));
+      const visitorsInHour = Math.round(ordersInHour * randomInt(14, 28) * (h >= 18 ? 1.15 : 1));
       const clicksInHour = visitorsInHour + randomInt(6, 24);
       totalVisitors += visitorsInHour;
       totalClicks += clicksInHour;
     }
 
     const repeatRatio = 0.14 + Math.random() * 0.12;
-    const buyers = Math.max(1, Math.round(totalOrders * (1 - repeatRatio)));
-
     state.salesTotal = Number(totalSales.toFixed(2));
     state.commissionTotal = Number(totalCommission.toFixed(2));
     state.orders = totalOrders;
     state.units = totalUnits;
     state.visitors = totalVisitors;
     state.clicks = totalClicks;
-    state.buyers = buyers;
+    state.buyers = Math.max(1, Math.round(totalOrders * (1 - repeatRatio)));
     state.hourlySales = hourlySales;
     state.lastTickEpochSec = Math.floor(Date.now() / 1000);
     state.nextIntervalSec = pickNextRandomIntervalSec(state.nextIntervalSec);
     state.intervalSec = state.nextIntervalSec;
+  }
+
+  // Subida gradual do valor total e da linha laranja até o valor informado
+  function animateSalesToTarget(targetValue) {
+    if (climbRafId) cancelAnimationFrame(climbRafId);
+
+    const nowGmt3 = getGmt3Now();
+    const currentHour = nowGmt3.getHours();
+    const startTotal = Number(state.salesTotal) || 0;
+    const endTotal = Math.max(0, Number(targetValue) || 0);
+    const baseHourly = [...state.hourlySales];
+
+    const weights = [];
+    let weightSum = 0;
+    for (let h = 0; h <= currentHour; h++) {
+      const w = Math.max(0.08, getPeriodWeight(h) * (0.75 + Math.random() * 0.5));
+      weights.push(w);
+      weightSum += w;
+    }
+
+    const durationMs = 2600;
+    const startTime = performance.now();
+
+    function step(now) {
+      const t = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const currentTotal = startTotal + (endTotal - startTotal) * eased;
+
+      state.salesTotal = Number(currentTotal.toFixed(2));
+
+      const nextHourly = new Array(24).fill(0);
+      for (let h = 0; h <= currentHour; h++) {
+        const share = weightSum > 0 ? weights[h] / weightSum : 1 / (currentHour + 1);
+        const targetHourVal = endTotal * share;
+        const startHourVal = baseHourly[h] || 0;
+        nextHourly[h] = Number((startHourVal + (targetHourVal - startHourVal) * eased).toFixed(2));
+      }
+      state.hourlySales = nextHourly;
+
+      if (state.orders === 0 && endTotal > 0) {
+        state.orders = Math.max(1, Math.round(endTotal / 65));
+        state.units = Math.max(state.orders, Math.round(state.orders * 1.3));
+        state.visitors = state.orders * 18;
+        state.clicks = state.visitors + state.orders * 6;
+        state.buyers = Math.max(1, Math.round(state.orders * 0.85));
+      }
+
+      renderMetrics();
+      renderChart(getGmt3Now());
+
+      if (t < 1) {
+        climbRafId = requestAnimationFrame(step);
+      } else {
+        climbRafId = null;
+        saveState();
+      }
+    }
+
+    climbRafId = requestAnimationFrame(step);
   }
 
   function createDefaultState(dateKey) {
@@ -263,18 +318,12 @@
         next.maxPrice = parsed.maxPrice ?? 120;
         next.feeProfile = parsed.feeProfile ?? "cnpj2026";
         next.customFee = parsed.customFee ?? 18;
-        if (Array.isArray(parsed.top5) && parsed.top5.length >= 5) {
-          next.top5 = parsed.top5;
-        }
+        if (Array.isArray(parsed.top5) && parsed.top5.length >= 5) next.top5 = parsed.top5;
         return next;
       }
       const merged = { ...createDefaultState(todayKey), ...parsed };
-      if (!Array.isArray(merged.top5) || merged.top5.length < 5) {
-        merged.top5 = buildDailyTop5(todayKey);
-      }
-      if (!merged.nextIntervalSec || merged.nextIntervalSec < 30) {
-        merged.nextIntervalSec = pickNextRandomIntervalSec(null);
-      }
+      if (!Array.isArray(merged.top5) || merged.top5.length < 5) merged.top5 = buildDailyTop5(todayKey);
+      if (!merged.nextIntervalSec || merged.nextIntervalSec < 30) merged.nextIntervalSec = pickNextRandomIntervalSec(null);
       return merged;
     } catch {
       return createDefaultState(todayKey);
@@ -295,9 +344,7 @@
       const req = indexedDB.open(MEDIA_DB_NAME, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
-        if (!db.objectStoreNames.contains(MEDIA_STORE)) {
-          db.createObjectStore(MEDIA_STORE);
-        }
+        if (!db.objectStoreNames.contains(MEDIA_STORE)) db.createObjectStore(MEDIA_STORE);
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -667,6 +714,16 @@
       .join("");
   }
 
+  function showFullscreenHint() {
+    const hint = document.getElementById("fullscreenHint");
+    if (!hint) return;
+    hint.classList.add("visible");
+    if (hintTimeoutId) clearTimeout(hintTimeoutId);
+    hintTimeoutId = setTimeout(() => {
+      hint.classList.remove("visible");
+    }, 3500);
+  }
+
   function updateClockAndDates() {
     const nowGmt3 = getGmt3Now();
     const todayKey = formatDateKey(nowGmt3);
@@ -718,6 +775,12 @@
         sizePanel?.classList.toggle("open");
         renderTop5Editor();
       }
+    });
+
+    document.getElementById("animateTargetBtn")?.addEventListener("click", () => {
+      const targetVal = parseBRLInput(document.getElementById("targetAmountInput")?.value || 0);
+      if (targetVal < 0) return;
+      animateSalesToTarget(targetVal);
     });
 
     const intervalSel = document.getElementById("simIntervalSelect");
@@ -846,7 +909,7 @@
     });
 
     document.getElementById("shopeeSizeRange")?.addEventListener("input", function () {
-      layoutSettings.shopeeSize = Number(this.value) || 28;
+      layoutSettings.shopeeSize = Number(this.value) || 40;
       saveLayoutSettings(layoutSettings);
       applyLayoutToDom(layoutSettings);
     });
@@ -867,8 +930,21 @@
     });
 
     document.getElementById("fullscreenBtn")?.addEventListener("click", () => {
-      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
-      else document.exitFullscreen?.().catch(() => {});
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.()
+          .then(() => showFullscreenHint())
+          .catch(() => showFullscreenHint());
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      if (document.fullscreenElement) {
+        showFullscreenHint();
+      } else {
+        document.getElementById("fullscreenHint")?.classList.remove("visible");
+      }
     });
 
     document.getElementById("refreshSyncBtn")?.addEventListener("click", () => {
@@ -888,7 +964,7 @@
 
   setInterval(() => {
     updateClockAndDates();
-    if (state.running) {
+    if (state.running && !climbRafId) {
       const nowSec = Math.floor(Date.now() / 1000);
       const waitSec = state.nextIntervalSec || pickNextRandomIntervalSec(null);
       if (nowSec - (state.lastTickEpochSec || nowSec) >= waitSec) {
