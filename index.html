@@ -21,9 +21,9 @@
   <header class="hero-header" id="heroHeader">
     <img id="headerBgImg" class="header-bg-img" alt="" />
 
-    <!-- Sacolinha d'água (clique nela para trocar a imagem) -->
+    <!-- Sacolinha d'água fixa (clique nela para trocar se quiser) -->
     <div class="watermark-container" id="watermarkContainer">
-      <img id="watermarkImg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 120 140' xmlns='http://www.w3.org/2000/svg'><path d='M35 38C35 22 46 10 60 10C74 10 85 22 85 38' stroke='rgba(255,255,255,0.12)' stroke-width='10' stroke-linecap='round' fill='none'/><rect x='16' y='36' width='88' height='92' rx='10' fill='rgba(255,255,255,0.08)'/><path d='M72 62C72 56 66 53 59 53C51 53 46 57 46 63C46 70 54 72 61 74C69 76 75 80 75 89C75 98 67 103 57 103C48 103 42 98 40 91' stroke='rgba(238,77,45,0.45)' stroke-width='9' stroke-linecap='round' fill='none'/></svg>" alt="" />
+      <img id="watermarkImg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 140 150' xmlns='http://www.w3.org/2000/svg'><path d='M42 42C42 24 54 12 70 12C86 12 98 24 98 42' stroke='rgba(255,255,255,0.22)' stroke-width='11' stroke-linecap='round' fill='none'/><rect x='20' y='40' width='100' height='100' rx='14' fill='rgba(255,255,255,0.14)'/><path d='M82 68C82 61 76 58 68 58C59 58 53 63 53 70C53 78 62 80 70 82C79 84 86 89 86 99C86 109 77 115 66 115C56 115 49 109 47 101' stroke='rgba(255,255,255,0.34)' stroke-width='10' stroke-linecap='round' fill='none'/></svg>" alt="" />
     </div>
 
     <!-- Barra superior -->
@@ -45,18 +45,18 @@
         <!-- Clique na loja para selecionar imagem -->
         <div class="store-badge-clickable" id="storeLogoTrigger">
           <div class="store-avatar-wrapper">
-            <img id="storeLogoImg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 32 32' xmlns='http://www.w3.org/2000/svg'><circle cx='16' cy='16' r='16' fill='%23fff' opacity='0.2'/><text x='16' y='21' font-family='Roboto' font-size='14' font-weight='bold' fill='%23fff' text-anchor='middle'>S</text></svg>" alt="" />
+            <img id="storeLogoImg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'><circle cx='32' cy='32' r='32' fill='%23ffffff'/><circle cx='32' cy='32' r='28' fill='%23ee4d2d'/><path d='M22 24v-4a10 10 0 0 1 20 0v4' stroke='%23fff' stroke-width='4' fill='none'/><rect x='16' y='24' width='32' height='26' rx='5' fill='%23fff'/><text x='32' y='42' font-family='Roboto,sans-serif' font-size='16' font-weight='700' fill='%23ee4d2d' text-anchor='middle'>LM</text></svg>" alt="" />
           </div>
-          <span class="store-name" id="storeNameText">shoppux</span>
+          <span class="store-name" id="storeNameText">Lua Modas</span>
         </div>
       </div>
 
-      <!-- Centro (clique no logo para selecionar imagem) -->
+      <!-- Centro: Logo Shopee maior + linhas laterais grossas -->
       <div class="top-center">
         <div class="center-line"></div>
         <div class="shopee-brand-clickable" id="shopeeLogoTrigger">
           <div class="shopee-logo-container">
-            <img id="shopeeLogoImg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 130 36' xmlns='http://www.w3.org/2000/svg'><path d='M10 8V5a3 3 0 0 1 6 0v3' stroke='%23fff' stroke-width='2' fill='none'/><rect x='5' y='8' width='16' height='16' rx='2' fill='%23fff'/><text x='13' y='20' font-family='Roboto' font-size='12' font-weight='bold' fill='%23ee4d2d' text-anchor='middle'>S</text><text x='28' y='21' font-family='Roboto' font-size='18' font-weight='500' fill='%23fff'>Shopee</text></svg>" alt="" />
+            <img id="shopeeLogoImg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 210 54' xmlns='http://www.w3.org/2000/svg'><path d='M18 15V9a9 9 0 0 1 18 0v6' stroke='%23ffffff' stroke-width='3.5' fill='none' stroke-linecap='round'/><rect x='9' y='15' width='36' height='32' rx='6' fill='%23ffffff'/><text x='27' y='37' font-family='Roboto,sans-serif' font-size='21' font-weight='700' fill='%23ee4d2d' text-anchor='middle'>S</text><text x='56' y='39' font-family='Roboto,sans-serif' font-size='32' font-weight='700' fill='%23ffffff' letter-spacing='0.4'>Shopee</text></svg>" alt="Shopee" />
           </div>
         </div>
         <div class="center-line"></div>
@@ -75,15 +75,15 @@
           </div>
         </div>
 
-        <button type="button" class="action-icon-btn" id="refreshSyncBtn">
+        <button type="button" class="action-icon-btn" id="refreshSyncBtn" title="Sincronizar">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="2"/>
             <path d="M9 15l3-3 3 2 4-5"/>
           </svg>
         </button>
 
-        <button type="button" class="action-icon-btn" id="fullscreenBtn">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+        <button type="button" class="action-icon-btn" id="fullscreenBtn" title="Expandir tela">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2">
             <path d="M3 10V4h6M21 10V4h-6M3 14v6h6M21 14v6h-6"/>
           </svg>
         </button>
@@ -180,7 +180,7 @@
           </div>
           <svg id="trendSvg" class="trend-svg" viewBox="0 0 1000 240" preserveAspectRatio="none">
             <polyline id="yesterdayLine" fill="none" stroke="#9bc4dc" stroke-width="2" points="" />
-            <polyline id="todayLine" fill="none" stroke="#ee4d2d" stroke-width="2.5" points="" />
+            <polyline id="todayLine" fill="none" stroke="#ee4d2d" stroke-width="3" points="" />
           </svg>
           <div class="current-dot" id="currentDot"></div>
         </div>
@@ -202,25 +202,28 @@
     <!-- Coluna 3: Top 5 dos Produtos -->
     <section class="panel-card top-products-panel">
       <h2 class="panel-title">Top 5 dos Produtos à Venda</h2>
-      <div class="empty-state" id="topProductsContainer">
-        <svg viewBox="0 0 80 72" width="68" height="62" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 24L22 10H58L68 24V58C68 60.2 66.2 62 64 62H16C13.8 62 12 60.2 12 58V24Z" fill="#f7f7f7" stroke="#dedede" stroke-width="2"/>
-          <path d="M12 24H68" stroke="#dedede" stroke-width="2"/>
-          <path d="M40 10V24" stroke="#dedede" stroke-width="2"/>
-          <path d="M33 24H47V34L43.5 31.5L40 34L36.5 31.5L33 34V24Z" fill="#ececec" stroke="#dedede" stroke-width="1.5"/>
-          <rect x="21" y="42" width="16" height="4" rx="2" fill="#e5e5e5"/>
-          <rect x="21" y="49" width="10" height="3" rx="1.5" fill="#ebebeb"/>
-        </svg>
-        <span class="empty-text">Nenhum dado</span>
-      </div>
+      <div class="top-products-list" id="topProductsContainer"></div>
     </section>
   </main>
 
-  <!-- Controle oculto de layout, simulação ao vivo, venda manual e Top 5 -->
+  <!-- Aviso ao expandir tela -->
+  <div class="fullscreen-hint" id="fullscreenHint" aria-live="polite">
+    seller.shopee.com.br – Para sair da tela cheia, arraste de cima para baixo da tela e toque no botão de voltar
+  </div>
+
+  <!-- Controle oculto de layout, simulação ao vivo, subida gradual e Top 5 -->
   <div class="size-panel" id="sizePanel">
     <div class="size-panel-header">
       <span>Painel ao Vivo · Controles</span>
       <button type="button" id="closeSizePanel">×</button>
+    </div>
+
+    <div class="control-group">
+      <div class="control-subtitle">Valor alvo e subida gradual</div>
+      <div class="control-row">
+        <input type="text" id="targetAmountInput" placeholder="Ex.: 2335,26" />
+        <button type="button" id="animateTargetBtn" class="btn-primary">Subir gradualmente</button>
+      </div>
     </div>
 
     <div class="control-group">
@@ -298,8 +301,8 @@
 
     <div class="control-group">
       <label>
-        Logo Shopee: <span id="shopeeSizeVal">28px</span>
-        <input type="range" id="shopeeSizeRange" min="18" max="64" value="28" />
+        Logo Shopee: <span id="shopeeSizeVal">40px</span>
+        <input type="range" id="shopeeSizeRange" min="24" max="76" value="40" />
       </label>
       <label>
         Sacolinha: <span id="bagSizeVal">190px</span>
