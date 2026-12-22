@@ -12,6 +12,9 @@
     cardScale: 100
   };
 
+  // Intervalos intercalados em segundos: 30s, 4m, 7m, 2m, 5m, 3m, 6m
+  const RANDOM_INTERVAL_POOL_SEC = [30, 240, 420, 120, 300, 180, 360];
+
   let layoutSettings = loadLayoutSettings();
 
   function makeThumbSvg(bg, fg, label) {
@@ -38,7 +41,6 @@
     { id: "banho-4", name: "Chuveirinho Pressurizado Filtro", cat: "Banho", basePrice: 54, thumb: makeThumbSvg("#e0f2fe", "#0369a1", "DUCHA") }
   ];
 
-  // --- Helpers de tempo GMT-03 ---
   function getGmt3Now() {
     const now = new Date();
     const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
@@ -67,10 +69,26 @@
   }
 
   function formatBRL(val) {
-    return val.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const num = Number(val) || 0;
+    return num.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
-  // --- Seed diário para alternar Top 5 todos os dias ---
+  function formatIntervalLabel(sec) {
+    if (sec < 60) return `${sec}s`;
+    const min = Math.round(sec / 60);
+    return `${min} min`;
+  }
+
+  function parseBRLInput(raw) {
+    if (typeof raw === "number") return Number.isFinite(raw) ? raw : 0;
+    const cleaned = String(raw || "")
+      .replace(/[^\d,.-]/g, "")
+      .replace(/\.(?=\d{3}(?:,|$))/g, "")
+      .replace(",", ".");
+    const parsed = Number(cleaned);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
   function seededRandom(seedStr) {
     let h = 2166136261;
     for (let i = 0; i < seedStr.length; i++) {
@@ -92,11 +110,11 @@
       const j = Math.floor(rand() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    return pool.slice(0, 5).map((item, idx) => ({
-      ...item,
-      units: Math.max(1, Math.round((5 - idx) * (2 + rand() * 3))),
-      revenue: 0
-    }));
+    return pool.slice(0, 5).map((item, idx) => {
+      const units = Math.max(1, Math.round((5 - idx) * (2 + rand() * 2)));
+      const revenue = Number((units * item.basePrice).toFixed(2));
+      return { ...item, units, revenue, manual: true };
+    });
   }
 
   function buildYesterdaySeries(dateKey) {
@@ -111,12 +129,9 @@
     return arr;
   }
 
-  // --- Comissão (faixas de referência 2026) ---
   function calcCommission(unitPrice, qty, profile, customPct) {
     const gross = unitPrice * qty;
-    if (profile === "custom") {
-      return gross * (Math.max(0, Number(customPct) || 0) / 100);
-    }
+    if (profile === "custom") return gross * (Math.max(0, Number(customPct) || 0) / 100);
     if (profile === "cpf") {
       const fixed = unitPrice < 80 ? 4.5 : 16;
       return gross * 0.2 + fixed * qty;
@@ -127,12 +142,96 @@
     return gross * 0.14 + 26 * qty;
   }
 
-  // --- Estado inicial ---
+  function randomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function pickNextRandomIntervalSec(prevSec = null) {
+    const candidates = RANDOM_INTERVAL_POOL_SEC.filter((s) => s !== prevSec);
+    if (prevSec === 30) {
+      const longer = candidates.filter((s) => s >= 180);
+      return longer[randomInt(0, longer.length - 1)];
+    }
+    return candidates[randomInt(0, candidates.length - 1)];
+  }
+
+  function getPeriodWeight(hour) {
+    if (hour < 6) return 0.12;      // madrugada bem baixa
+    if (hour < 12) return 0.55;     // manhã moderada
+    if (hour < 18) return 1.15;     // tarde maior
+    return 1.95;                    // noite bem maior
+  }
+
+  function generateRealisticDayMetrics() {
+    const nowGmt3 = getGmt3Now();
+    const currentHour = nowGmt3.getHours();
+    const currentMin = nowGmt3.getMinutes();
+
+    const minP = Math.max(1, Number(state.minPrice) || 22);
+    const maxP = Math.max(minP, Number(state.maxPrice) || 120);
+
+    const hourlySales = new Array(24).fill(0);
+    let totalSales = 0;
+    let totalCommission = 0;
+    let totalOrders = 0;
+    let totalUnits = 0;
+    let totalVisitors = 0;
+    let totalClicks = 0;
+
+    for (let h = 0; h <= currentHour; h++) {
+      const weight = getPeriodWeight(h);
+      const frac = h === currentHour ? Math.max(0.25, currentMin / 60) : 1;
+      const ordersInHour = Math.max(
+        h >= 7 ? 1 : 0,
+        Math.round((1 + Math.random() * 3.2) * weight * frac)
+      );
+
+      let hourGross = 0;
+      for (let i = 0; i < ordersInHour; i++) {
+        const qty = Math.random() < 0.72 ? 1 : randomInt(2, 3);
+        const periodFactor = h < 12 ? 0.85 : h < 18 ? 1.05 : 1.2;
+        const rawPrice = randomInt(minP, maxP) * periodFactor;
+        const unitPrice = Math.max(minP, Number(rawPrice.toFixed(2)));
+        const gross = Number((unitPrice * qty).toFixed(2));
+        const fee = calcCommission(unitPrice, qty, state.feeProfile, state.customFee);
+
+        hourGross += gross;
+        totalSales += gross;
+        totalCommission += fee;
+        totalOrders += 1;
+        totalUnits += qty;
+      }
+
+      hourlySales[h] = Number(hourGross.toFixed(2));
+      const visitorsInHour = Math.round((ordersInHour * randomInt(14, 28)) * (h >= 18 ? 1.15 : 1));
+      const clicksInHour = visitorsInHour + randomInt(6, 24);
+      totalVisitors += visitorsInHour;
+      totalClicks += clicksInHour;
+    }
+
+    const repeatRatio = 0.14 + Math.random() * 0.12;
+    const buyers = Math.max(1, Math.round(totalOrders * (1 - repeatRatio)));
+
+    state.salesTotal = Number(totalSales.toFixed(2));
+    state.commissionTotal = Number(totalCommission.toFixed(2));
+    state.orders = totalOrders;
+    state.units = totalUnits;
+    state.visitors = totalVisitors;
+    state.clicks = totalClicks;
+    state.buyers = buyers;
+    state.hourlySales = hourlySales;
+    state.lastTickEpochSec = Math.floor(Date.now() / 1000);
+    state.nextIntervalSec = pickNextRandomIntervalSec(state.nextIntervalSec);
+    state.intervalSec = state.nextIntervalSec;
+  }
+
   function createDefaultState(dateKey) {
+    const nextInterval = pickNextRandomIntervalSec(null);
     return {
       dateKey,
       running: true,
-      intervalSec: 60,
+      intervalSec: nextInterval,
+      nextIntervalSec: nextInterval,
       minPrice: 22,
       maxPrice: 120,
       feeProfile: "cnpj2026",
@@ -160,14 +259,23 @@
       if (parsed.dateKey !== todayKey) {
         const next = createDefaultState(todayKey);
         next.running = parsed.running ?? true;
-        next.intervalSec = parsed.intervalSec ?? 60;
         next.minPrice = parsed.minPrice ?? 22;
         next.maxPrice = parsed.maxPrice ?? 120;
         next.feeProfile = parsed.feeProfile ?? "cnpj2026";
         next.customFee = parsed.customFee ?? 18;
+        if (Array.isArray(parsed.top5) && parsed.top5.length >= 5) {
+          next.top5 = parsed.top5;
+        }
         return next;
       }
-      return { ...createDefaultState(todayKey), ...parsed };
+      const merged = { ...createDefaultState(todayKey), ...parsed };
+      if (!Array.isArray(merged.top5) || merged.top5.length < 5) {
+        merged.top5 = buildDailyTop5(todayKey);
+      }
+      if (!merged.nextIntervalSec || merged.nextIntervalSec < 30) {
+        merged.nextIntervalSec = pickNextRandomIntervalSec(null);
+      }
+      return merged;
     } catch {
       return createDefaultState(todayKey);
     }
@@ -181,7 +289,6 @@
     } catch {}
   }
 
-  // --- Persistência fixa de imagens (localStorage + fallback IndexedDB) ---
   function openMediaDb() {
     return new Promise((resolve, reject) => {
       if (!("indexedDB" in window)) return reject(new Error("no-idb"));
@@ -201,9 +308,7 @@
     try {
       localStorage.setItem(`painel_img_${key}`, dataUrl);
       return;
-    } catch {
-      // Fallback para IndexedDB quando a imagem excede a cota do localStorage
-    }
+    } catch {}
     try {
       const db = await openMediaDb();
       await new Promise((resolve, reject) => {
@@ -261,25 +366,24 @@
     }
     if (salesCard) salesCard.style.transform = `scale(${layout.cardScale / 100})`;
 
-    const shopeeRange = document.getElementById("shopeeSizeRange");
-    const bagRange = document.getElementById("bagSizeRange");
-    const bagPosRange = document.getElementById("bagPosXRange");
-    const cardRange = document.getElementById("cardScaleRange");
+    const setRange = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = String(val);
+    };
+    const setText = (id, txt) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    };
 
-    if (shopeeRange) shopeeRange.value = String(layout.shopeeSize);
-    if (bagRange) bagRange.value = String(layout.bagSize);
-    if (bagPosRange) bagPosRange.value = String(layout.bagPosX);
-    if (cardRange) cardRange.value = String(layout.cardScale);
+    setRange("shopeeSizeRange", layout.shopeeSize);
+    setRange("bagSizeRange", layout.bagSize);
+    setRange("bagPosXRange", layout.bagPosX);
+    setRange("cardScaleRange", layout.cardScale);
 
-    const shopeeVal = document.getElementById("shopeeSizeVal");
-    const bagVal = document.getElementById("bagSizeVal");
-    const bagPosVal = document.getElementById("bagPosXVal");
-    const cardVal = document.getElementById("cardScaleVal");
-
-    if (shopeeVal) shopeeVal.textContent = `${layout.shopeeSize}px`;
-    if (bagVal) bagVal.textContent = `${layout.bagSize}px`;
-    if (bagPosVal) bagPosVal.textContent = `${layout.bagPosX}px`;
-    if (cardVal) cardVal.textContent = `${layout.cardScale}%`;
+    setText("shopeeSizeVal", `${layout.shopeeSize}px`);
+    setText("bagSizeVal", `${layout.bagSize}px`);
+    setText("bagPosXVal", `${layout.bagPosX}px`);
+    setText("cardScaleVal", `${layout.cardScale}%`);
   }
 
   async function restoreSavedVisuals() {
@@ -302,6 +406,16 @@
         if (item.round) img.style.borderRadius = "50%";
       }
     }
+
+    for (let i = 0; i < state.top5.length; i++) {
+      const prod = state.top5[i];
+      if (!prod) continue;
+      const savedProdImg = await loadPersistentImage(`top5_${prod.id}`);
+      if (savedProdImg) prod.thumb = savedProdImg;
+    }
+
+    renderTop5();
+    renderTop5Editor();
   }
 
   function bindImagePreview(input, key, imgId, showAsBlock = false, round = false) {
@@ -324,43 +438,17 @@
     });
   }
 
-  // --- Simulação e vendas ---
-  function randomInt(min, max) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
-  }
-
   function pickSaleItem(customName, customPrice) {
     const hasCustom = Boolean(customName && customName.trim());
     const minP = Math.max(1, Number(state.minPrice) || 22);
     const maxP = Math.max(minP, Number(state.maxPrice) || 120);
-
-    const unitPrice =
-      customPrice && Number(customPrice) > 0
-        ? Number(customPrice)
-        : randomInt(minP, maxP);
+    const unitPrice = customPrice && Number(customPrice) > 0 ? Number(customPrice) : randomInt(minP, maxP);
 
     if (hasCustom) {
-      return {
-        id: `manual-${customName.trim().toLowerCase().slice(0, 18)}`,
-        name: customName.trim(),
-        cat: "Manual",
-        unitPrice,
-        thumb: makeThumbSvg("#fff1ee", "#ee4d2d", "ITEM")
-      };
+      return { id: `manual-${customName.trim().toLowerCase().slice(0, 18)}`, name: customName.trim(), cat: "Manual", unitPrice };
     }
-
-    const useTop = Math.random() < 0.72 && state.top5.length > 0;
-    const base = useTop
-      ? state.top5[randomInt(0, state.top5.length - 1)]
-      : PRODUCT_CATALOG[randomInt(0, PRODUCT_CATALOG.length - 1)];
-
-    return {
-      id: base.id,
-      name: base.name,
-      cat: base.cat,
-      unitPrice,
-      thumb: base.thumb
-    };
+    const base = PRODUCT_CATALOG[randomInt(0, PRODUCT_CATALOG.length - 1)];
+    return { id: base.id, name: base.name, cat: base.cat, unitPrice };
   }
 
   function applySale({ productName = "", unitPrice = null, qty = null, hour = null } = {}) {
@@ -385,62 +473,59 @@
     if (!isRepeatBuyer) state.buyers += 1;
 
     state.hourlySales[saleHour] = Number((state.hourlySales[saleHour] + gross).toFixed(2));
+  }
 
-    const catalogMatch = PRODUCT_CATALOG.find((p) => p.id === chosen.id || p.name === chosen.name);
-    let entry = state.top5.find((p) => p.id === chosen.id || p.name === chosen.name);
-    if (!entry) {
-      entry = {
-        id: chosen.id,
-        name: chosen.name,
-        cat: chosen.cat,
-        units: 0,
-        revenue: 0,
-        thumb: chosen.thumb || (catalogMatch && catalogMatch.thumb) || makeThumbSvg("#fff1ee", "#ee4d2d", "ITEM")
-      };
-      state.top5.push(entry);
-    } else if (!entry.thumb) {
-      entry.thumb = chosen.thumb || (catalogMatch && catalogMatch.thumb) || makeThumbSvg("#fff1ee", "#ee4d2d", "ITEM");
+  function updateNextAutoHint() {
+    const hint = document.getElementById("nextAutoSaleHint");
+    if (!hint) return;
+    if (!state.running) {
+      hint.textContent = "Auto: pausado";
+      return;
     }
-    entry.units += quantity;
-    entry.revenue = Number((entry.revenue + gross).toFixed(2));
-    state.top5.sort((a, b) => b.units - a.units || b.revenue - a.revenue);
-    state.top5 = state.top5.slice(0, 5);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const waitSec = state.nextIntervalSec || pickNextRandomIntervalSec(null);
+    const rem = Math.max(0, waitSec - (nowSec - (state.lastTickEpochSec || nowSec)));
+    hint.textContent = `Próx.: ${rem}s (${formatIntervalLabel(waitSec)})`;
   }
 
   function catchUpMissedSales() {
     if (!state.running) return;
     const nowSec = Math.floor(Date.now() / 1000);
-    const interval = Math.max(10, Number(state.intervalSec) || 60);
-    const elapsed = nowSec - (state.lastTickEpochSec || nowSec);
-    if (elapsed >= interval) {
-      const missed = Math.min(25, Math.floor(elapsed / interval));
-      for (let i = 0; i < missed; i++) {
-        applySale();
-      }
+    let lastTick = state.lastTickEpochSec || nowSec;
+    let nextWait = state.nextIntervalSec || pickNextRandomIntervalSec(null);
+    let safetyCount = 0;
+
+    while (nowSec - lastTick >= nextWait && safetyCount < 8) {
+      applySale();
+      lastTick += nextWait;
+      nextWait = pickNextRandomIntervalSec(nextWait);
+      safetyCount++;
+    }
+
+    if (safetyCount > 0) {
       state.lastTickEpochSec = nowSec;
+      state.nextIntervalSec = nextWait;
+      state.intervalSec = nextWait;
       saveState();
     }
   }
 
-  // --- Renderização ---
   function renderMetrics() {
-    const amountEl = document.getElementById("totalSalesAmount");
-    const visitorsEl = document.getElementById("metricVisitors");
-    const clicksEl = document.getElementById("metricClicks");
-    const ordersEl = document.getElementById("metricOrders");
-    const unitsEl = document.getElementById("metricUnits");
-    const buyersEl = document.getElementById("metricBuyers");
-    const convEl = document.getElementById("metricConversion");
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
 
-    if (amountEl) amountEl.textContent = formatBRL(state.salesTotal);
-    if (visitorsEl) visitorsEl.textContent = String(state.visitors);
-    if (clicksEl) clicksEl.textContent = String(state.clicks);
-    if (ordersEl) ordersEl.textContent = String(state.orders);
-    if (unitsEl) unitsEl.textContent = String(state.units);
-    if (buyersEl) buyersEl.textContent = String(state.buyers);
+    setTxt("totalSalesAmount", formatBRL(state.salesTotal));
+    setTxt("metricVisitors", String(state.visitors));
+    setTxt("metricClicks", String(state.clicks));
+    setTxt("metricOrders", String(state.orders));
+    setTxt("metricUnits", String(state.units));
+    setTxt("metricBuyers", String(state.buyers));
 
     const conv = state.visitors > 0 ? (state.orders / state.visitors) * 100 : 0;
-    if (convEl) convEl.textContent = `${conv.toFixed(2).replace(".", ",")}%`;
+    setTxt("metricConversion", `${conv.toFixed(2).replace(".", ",")}%`);
+    updateNextAutoHint();
   }
 
   function renderChart(nowGmt3) {
@@ -499,32 +584,86 @@
     }
   }
 
+  function bindTop5ImageEvents() {
+    const container = document.getElementById("topProductsContainer");
+    if (!container) return;
+
+    container.querySelectorAll(".top-product-thumb-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.topIndex);
+        const input = document.getElementById(`topProductFile-${idx}`);
+        if (input) input.click();
+      });
+    });
+
+    container.querySelectorAll(".top-product-file").forEach((input) => {
+      input.addEventListener("change", function () {
+        const idx = Number(this.dataset.topIndex);
+        const item = state.top5[idx];
+        if (!item || !this.files || !this.files[0]) return;
+
+        const reader = new FileReader();
+        reader.onload = async function (evt) {
+          const dataUrl = evt.target.result;
+          item.thumb = dataUrl;
+          saveState();
+          await savePersistentImage(`top5_${item.id}`, dataUrl);
+          renderTop5();
+        };
+        reader.readAsDataURL(this.files[0]);
+      });
+    });
+  }
+
   function renderTop5() {
     const container = document.getElementById("topProductsContainer");
     if (!container) return;
 
-    const hasSales = state.top5.some((p) => p.revenue > 0);
-    if (!hasSales && state.orders === 0) {
-      return;
-    }
-
+    const list = (state.top5 || []).slice(0, 5);
     container.className = "top-products-list";
-    container.innerHTML = state.top5
+    container.innerHTML = list
       .map((item, idx) => {
         const catalogMatch = PRODUCT_CATALOG.find((p) => p.id === item.id || p.name === item.name);
         const thumbSrc = item.thumb || (catalogMatch && catalogMatch.thumb) || makeThumbSvg("#fff1ee", "#ee4d2d", "ITEM");
+        const displayRevenue = Math.max(0, Number(item.revenue) || 0);
+
         return `
           <div class="top-product-row">
             <span class="top-rank">${idx + 1}</span>
-            <img class="top-product-thumb" src="${thumbSrc}" alt="${item.name}" />
+            <button type="button" class="top-product-thumb-btn" data-top-index="${idx}" aria-label="Trocar imagem do produto ${idx + 1}">
+              <img class="top-product-thumb" src="${thumbSrc}" alt="${item.name}" />
+            </button>
+            <input type="file" id="topProductFile-${idx}" class="top-product-file" data-top-index="${idx}" accept="image/*" hidden />
             <div class="top-product-info">
               <span class="top-product-name">${item.name}</span>
-              <span class="top-product-meta">${item.cat} · ${item.units} un</span>
+              <span class="top-product-meta">${item.cat || "Produto"} · ${Math.max(0, Number(item.units) || 0)} un</span>
             </div>
-            <span class="top-product-val">R$ ${formatBRL(item.revenue)}</span>
+            <span class="top-product-val">R$ ${formatBRL(displayRevenue)}</span>
           </div>
         `;
       })
+      .join("");
+
+    bindTop5ImageEvents();
+  }
+
+  function renderTop5Editor() {
+    const editor = document.getElementById("top5EditorList");
+    if (!editor) return;
+
+    const list = (state.top5 || []).slice(0, 5);
+    editor.innerHTML = list
+      .map(
+        (item, idx) => `
+        <div class="top5-editor-row">
+          <span>${idx + 1}</span>
+          <input type="text" class="top5-name-input" data-idx="${idx}" value="${(item.name || "").replace(/"/g, "&quot;")}" placeholder="Produto ${idx + 1}" />
+          <input type="number" class="top5-units-input" data-idx="${idx}" min="0" value="${Number(item.units) || 0}" title="Unidades" />
+          <input type="text" class="top5-rev-input" data-idx="${idx}" value="${formatBRL(item.revenue)}" title="Valor R$" />
+        </div>
+      `
+      )
       .join("");
   }
 
@@ -533,7 +672,9 @@
     const todayKey = formatDateKey(nowGmt3);
 
     if (todayKey !== state.dateKey) {
+      const savedTop5 = state.top5;
       state = createDefaultState(todayKey);
+      if (Array.isArray(savedTop5) && savedTop5.length >= 5) state.top5 = savedTop5;
       saveState();
     }
 
@@ -545,9 +686,9 @@
     if (yLabel) yLabel.textContent = formatBrDate(yesterday);
 
     renderChart(nowGmt3);
+    updateNextAutoHint();
   }
 
-  // --- Controles ---
   function initControls() {
     const headerBgInput = document.getElementById("headerBgInput");
     const storeLogoInput = document.getElementById("storeLogoInput");
@@ -555,9 +696,7 @@
     const watermarkInput = document.getElementById("watermarkInput");
 
     document.getElementById("heroHeader")?.addEventListener("dblclick", (e) => {
-      if (e.target.id === "heroHeader" || e.target.id === "headerBgImg") {
-        headerBgInput?.click();
-      }
+      if (e.target.id === "heroHeader" || e.target.id === "headerBgImg") headerBgInput?.click();
     });
     document.getElementById("storeLogoTrigger")?.addEventListener("click", () => storeLogoInput?.click());
     document.getElementById("shopeeLogoTrigger")?.addEventListener("click", () => shopeeLogoInput?.click());
@@ -571,13 +710,13 @@
     const sizePanel = document.getElementById("sizePanel");
     document.getElementById("metricsTitle")?.addEventListener("dblclick", () => {
       sizePanel?.classList.toggle("open");
+      renderTop5Editor();
     });
-    document.getElementById("closeSizePanel")?.addEventListener("click", () => {
-      sizePanel?.classList.remove("open");
-    });
+    document.getElementById("closeSizePanel")?.addEventListener("click", () => sizePanel?.classList.remove("open"));
     document.addEventListener("keydown", (e) => {
       if (e.altKey && e.shiftKey && e.key.toLowerCase() === "l") {
         sizePanel?.classList.toggle("open");
+        renderTop5Editor();
       }
     });
 
@@ -589,7 +728,7 @@
     const maxPriceInput = document.getElementById("maxPriceInput");
     const toggleSimBtn = document.getElementById("toggleSimBtn");
 
-    if (intervalSel) intervalSel.value = String(state.intervalSec);
+    if (intervalSel) intervalSel.value = String(state.nextIntervalSec || 180);
     if (feeSel) {
       feeSel.value = state.feeProfile;
       if (customFeeRow) customFeeRow.style.display = state.feeProfile === "custom" ? "flex" : "none";
@@ -597,29 +736,29 @@
     if (customFeeInput) customFeeInput.value = String(state.customFee);
     if (minPriceInput) minPriceInput.value = String(state.minPrice);
     if (maxPriceInput) maxPriceInput.value = String(state.maxPrice);
-    if (toggleSimBtn) toggleSimBtn.textContent = state.running ? "Pausar" : "Retomar";
+    if (toggleSimBtn) toggleSimBtn.textContent = state.running ? "Vendas auto: ON" : "Vendas auto: OFF";
 
     intervalSel?.addEventListener("change", () => {
-      state.intervalSec = Number(intervalSel.value) || 60;
+      const chosen = Number(intervalSel.value) || 180;
+      state.nextIntervalSec = chosen;
+      state.intervalSec = chosen;
+      state.lastTickEpochSec = Math.floor(Date.now() / 1000);
       saveState();
+      updateNextAutoHint();
     });
-
     feeSel?.addEventListener("change", () => {
       state.feeProfile = feeSel.value;
       if (customFeeRow) customFeeRow.style.display = state.feeProfile === "custom" ? "flex" : "none";
       saveState();
     });
-
     customFeeInput?.addEventListener("change", () => {
       state.customFee = Number(customFeeInput.value) || 18;
       saveState();
     });
-
     minPriceInput?.addEventListener("change", () => {
       state.minPrice = Math.max(1, Number(minPriceInput.value) || 22);
       saveState();
     });
-
     maxPriceInput?.addEventListener("change", () => {
       state.maxPrice = Math.max(state.minPrice, Number(maxPriceInput.value) || 120);
       saveState();
@@ -628,48 +767,82 @@
     toggleSimBtn?.addEventListener("click", () => {
       state.running = !state.running;
       state.lastTickEpochSec = Math.floor(Date.now() / 1000);
-      toggleSimBtn.textContent = state.running ? "Pausar" : "Retomar";
+      if (state.running && (!state.nextIntervalSec || state.nextIntervalSec < 30)) {
+        state.nextIntervalSec = pickNextRandomIntervalSec(null);
+      }
+      toggleSimBtn.textContent = state.running ? "Vendas auto: ON" : "Vendas auto: OFF";
       saveState();
+      updateNextAutoHint();
+    });
+
+    document.getElementById("generateMetricsBtn")?.addEventListener("click", () => {
+      generateRealisticDayMetrics();
+      saveState();
+      renderMetrics();
+      updateClockAndDates();
     });
 
     document.getElementById("triggerSaleBtn")?.addEventListener("click", () => {
       applySale();
       state.lastTickEpochSec = Math.floor(Date.now() / 1000);
+      state.nextIntervalSec = pickNextRandomIntervalSec(state.nextIntervalSec);
+      state.intervalSec = state.nextIntervalSec;
       saveState();
       renderMetrics();
-      renderTop5();
       updateClockAndDates();
     });
 
-    // Reseta apenas as vendas/métricas do dia; imagens e posições ficam preservadas
     document.getElementById("resetDayBtn")?.addEventListener("click", () => {
       const todayKey = formatDateKey(getGmt3Now());
+      const preservedTop5 = state.top5;
       const fresh = createDefaultState(todayKey);
       fresh.running = state.running;
-      fresh.intervalSec = state.intervalSec;
       fresh.minPrice = state.minPrice;
       fresh.maxPrice = state.maxPrice;
       fresh.feeProfile = state.feeProfile;
       fresh.customFee = state.customFee;
+      if (Array.isArray(preservedTop5) && preservedTop5.length >= 5) fresh.top5 = preservedTop5;
       state = fresh;
       saveState();
       applyLayoutToDom(layoutSettings);
       renderMetrics();
-      renderTop5();
+      restoreSavedVisuals();
       updateClockAndDates();
     });
 
     document.getElementById("addManualSaleBtn")?.addEventListener("click", () => {
       const prod = document.getElementById("manualProductInput")?.value || "";
-      const price = Number(document.getElementById("manualPriceInput")?.value || 0);
+      const price = parseBRLInput(document.getElementById("manualPriceInput")?.value || 0);
       const qty = Number(document.getElementById("manualQtyInput")?.value || 1);
       if (!price || price <= 0) return;
 
       applySale({ productName: prod, unitPrice: price, qty });
       saveState();
       renderMetrics();
-      renderTop5();
       updateClockAndDates();
+    });
+
+    document.getElementById("saveTop5Btn")?.addEventListener("click", () => {
+      const rows = document.querySelectorAll("#top5EditorList .top5-editor-row");
+      const updated = [];
+
+      rows.forEach((row, idx) => {
+        const current = state.top5[idx] || {
+          id: `custom-top5-${idx + 1}`,
+          cat: "Personalizado",
+          thumb: makeThumbSvg("#fff1ee", "#ee4d2d", `#${idx + 1}`)
+        };
+        const name = (row.querySelector(".top5-name-input")?.value || "").trim() || `Produto ${idx + 1}`;
+        const units = Math.max(0, Number(row.querySelector(".top5-units-input")?.value || 0));
+        const revenue = Math.max(0, Number(parseBRLInput(row.querySelector(".top5-rev-input")?.value || 0).toFixed(2)));
+
+        updated.push({ ...current, name, units, revenue, manual: true });
+      });
+
+      state.top5 = updated;
+      saveState();
+      renderTop5();
+      renderTop5Editor();
     });
 
     document.getElementById("shopeeSizeRange")?.addEventListener("input", function () {
@@ -677,19 +850,16 @@
       saveLayoutSettings(layoutSettings);
       applyLayoutToDom(layoutSettings);
     });
-
     document.getElementById("bagSizeRange")?.addEventListener("input", function () {
       layoutSettings.bagSize = Number(this.value) || 190;
       saveLayoutSettings(layoutSettings);
       applyLayoutToDom(layoutSettings);
     });
-
     document.getElementById("bagPosXRange")?.addEventListener("input", function () {
       layoutSettings.bagPosX = Number(this.value) || 0;
       saveLayoutSettings(layoutSettings);
       applyLayoutToDom(layoutSettings);
     });
-
     document.getElementById("cardScaleRange")?.addEventListener("input", function () {
       layoutSettings.cardScale = Number(this.value) || 100;
       saveLayoutSettings(layoutSettings);
@@ -697,40 +867,37 @@
     });
 
     document.getElementById("fullscreenBtn")?.addEventListener("click", () => {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.().catch(() => {});
-      } else {
-        document.exitFullscreen?.().catch(() => {});
-      }
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
     });
 
     document.getElementById("refreshSyncBtn")?.addEventListener("click", () => {
       catchUpMissedSales();
       renderMetrics();
-      renderTop5();
       updateClockAndDates();
     });
   }
 
-  // --- Loop principal ---
   initControls();
   restoreSavedVisuals();
   catchUpMissedSales();
   renderMetrics();
   renderTop5();
+  renderTop5Editor();
   updateClockAndDates();
 
   setInterval(() => {
     updateClockAndDates();
     if (state.running) {
       const nowSec = Math.floor(Date.now() / 1000);
-      const interval = Math.max(10, Number(state.intervalSec) || 60);
-      if (nowSec - (state.lastTickEpochSec || nowSec) >= interval) {
+      const waitSec = state.nextIntervalSec || pickNextRandomIntervalSec(null);
+      if (nowSec - (state.lastTickEpochSec || nowSec) >= waitSec) {
         applySale();
         state.lastTickEpochSec = nowSec;
+        state.nextIntervalSec = pickNextRandomIntervalSec(waitSec);
+        state.intervalSec = state.nextIntervalSec;
         saveState();
         renderMetrics();
-        renderTop5();
         updateClockAndDates();
       }
     }
