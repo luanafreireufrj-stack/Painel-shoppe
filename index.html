@@ -11,7 +11,7 @@
   <script src="script.js" defer></script>
 </head>
 <body>
-  <!-- Inputs ocultos para seleção de imagem (sem textos na tela) -->
+  <!-- Inputs ocultos para seleção de imagem -->
   <input type="file" id="headerBgInput" accept="image/*" hidden />
   <input type="file" id="storeLogoInput" accept="image/*" hidden />
   <input type="file" id="shopeeLogoInput" accept="image/*" hidden />
@@ -90,7 +90,7 @@
       </div>
     </div>
 
-    <!-- Vendas Hoje + Retângulo de Data e Hora (GMT-03 real) -->
+    <!-- Vendas Hoje + Retângulo da Data e Hora (GMT-03 real) -->
     <div class="hero-content">
       <h1 class="hero-title">Vendas Hoje</h1>
       <div class="hero-timestamp" id="heroTimestamp">--/--/---- --:--:-- (GMT-03)</div>
@@ -216,7 +216,7 @@
     </section>
   </main>
 
-  <!-- Controle oculto de layout, simulação ao vivo e venda manual -->
+  <!-- Controle oculto de layout, simulação ao vivo, venda manual e Top 5 -->
   <div class="size-panel" id="sizePanel">
     <div class="size-panel-header">
       <span>Painel ao Vivo · Controles</span>
@@ -225,12 +225,15 @@
 
     <div class="control-group">
       <div class="control-row">
-        <label for="simIntervalSelect">Intervalo auto</label>
+        <label for="simIntervalSelect">Modo auto</label>
         <select id="simIntervalSelect">
           <option value="30">30 segundos</option>
-          <option value="60" selected>1 minuto</option>
           <option value="120">2 minutos</option>
           <option value="180">3 minutos</option>
+          <option value="240">4 minutos</option>
+          <option value="300">5 minutos</option>
+          <option value="360">6 minutos</option>
+          <option value="420">7 minutos</option>
         </select>
       </div>
 
@@ -259,10 +262,15 @@
         </label>
       </div>
 
-      <div class="control-actions">
-        <button type="button" id="toggleSimBtn" class="btn-primary">Pausar</button>
-        <button type="button" id="triggerSaleBtn" class="btn-secondary">+1 Venda</button>
+      <div class="control-actions control-actions-3">
+        <button type="button" id="toggleSimBtn" class="btn-primary">Vendas auto: ON</button>
+        <button type="button" id="generateMetricsBtn" class="btn-secondary">Gerar métricas</button>
         <button type="button" id="resetDayBtn" class="btn-ghost">Resetar</button>
+      </div>
+
+      <div class="control-row">
+        <button type="button" id="triggerSaleBtn" class="btn-ghost">+1 Venda agora</button>
+        <span id="nextAutoSaleHint" class="control-hint">Próx.: --</span>
       </div>
     </div>
 
@@ -280,6 +288,12 @@
         </label>
       </div>
       <button type="button" id="addManualSaleBtn" class="btn-primary">Lançar venda</button>
+    </div>
+
+    <div class="control-group">
+      <div class="control-subtitle">Cadastrar Top 5 (nome, un, R$)</div>
+      <div id="top5EditorList" class="top5-editor-list"></div>
+      <button type="button" id="saveTop5Btn" class="btn-primary">Salvar Top 5</button>
     </div>
 
     <div class="control-group">
