@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Painel ao Vivo</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=5" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet" />
-  <script src="script.js" defer></script>
+  <script src="script.js?v=5" defer></script>
 </head>
 <body>
   <!-- Inputs ocultos para seleção de imagem -->
@@ -21,9 +21,9 @@
   <header class="hero-header" id="heroHeader">
     <img id="headerBgImg" class="header-bg-img" alt="" />
 
-    <!-- Sacolinha d'água fixa (clique nela para trocar se quiser) -->
-    <div class="watermark-container" id="watermarkContainer">
-      <img id="watermarkImg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 140 150' xmlns='http://www.w3.org/2000/svg'><path d='M42 42C42 24 54 12 70 12C86 12 98 24 98 42' stroke='rgba(255,255,255,0.22)' stroke-width='11' stroke-linecap='round' fill='none'/><rect x='20' y='40' width='100' height='100' rx='14' fill='rgba(255,255,255,0.14)'/><path d='M82 68C82 61 76 58 68 58C59 58 53 63 53 70C53 78 62 80 70 82C79 84 86 89 86 99C86 109 77 115 66 115C56 115 49 109 47 101' stroke='rgba(255,255,255,0.34)' stroke-width='10' stroke-linecap='round' fill='none'/></svg>" alt="" />
+    <!-- Sacolinha d'água (clique nela para trocar a imagem) -->
+    <div class="watermark-container" id="watermarkContainer" title="Clique para adicionar/trocar a sacolinha">
+      <img id="watermarkImg" alt="" />
     </div>
 
     <!-- Barra superior -->
@@ -43,20 +43,20 @@
         </div>
 
         <!-- Clique na loja para selecionar imagem -->
-        <div class="store-badge-clickable" id="storeLogoTrigger">
+        <div class="store-badge-clickable" id="storeLogoTrigger" title="Clique para adicionar/trocar a imagem da loja">
           <div class="store-avatar-wrapper">
-            <img id="storeLogoImg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'><circle cx='32' cy='32' r='32' fill='%23ffffff'/><circle cx='32' cy='32' r='28' fill='%23ee4d2d'/><path d='M22 24v-4a10 10 0 0 1 20 0v4' stroke='%23fff' stroke-width='4' fill='none'/><rect x='16' y='24' width='32' height='26' rx='5' fill='%23fff'/><text x='32' y='42' font-family='Roboto,sans-serif' font-size='16' font-weight='700' fill='%23ee4d2d' text-anchor='middle'>LM</text></svg>" alt="" />
+            <img id="storeLogoImg" alt="" />
           </div>
           <span class="store-name" id="storeNameText">Lua Modas</span>
         </div>
       </div>
 
-      <!-- Centro: Logo Shopee maior + linhas laterais grossas -->
+      <!-- Centro: Logo Shopee maior + linhas laterais mais grossas -->
       <div class="top-center">
         <div class="center-line"></div>
-        <div class="shopee-brand-clickable" id="shopeeLogoTrigger">
+        <div class="shopee-brand-clickable" id="shopeeLogoTrigger" title="Clique para adicionar/trocar o logo Shopee">
           <div class="shopee-logo-container">
-            <img id="shopeeLogoImg" src="data:image/svg+xml;utf8,<svg viewBox='0 0 210 54' xmlns='http://www.w3.org/2000/svg'><path d='M18 15V9a9 9 0 0 1 18 0v6' stroke='%23ffffff' stroke-width='3.5' fill='none' stroke-linecap='round'/><rect x='9' y='15' width='36' height='32' rx='6' fill='%23ffffff'/><text x='27' y='37' font-family='Roboto,sans-serif' font-size='21' font-weight='700' fill='%23ee4d2d' text-anchor='middle'>S</text><text x='56' y='39' font-family='Roboto,sans-serif' font-size='32' font-weight='700' fill='%23ffffff' letter-spacing='0.4'>Shopee</text></svg>" alt="Shopee" />
+            <img id="shopeeLogoImg" alt="Shopee" />
           </div>
         </div>
         <div class="center-line"></div>
@@ -161,12 +161,7 @@
 
       <div class="chart-area">
         <div class="y-axis" id="chartYAxis">
-          <span>1</span>
-          <span>0,8</span>
-          <span>0,6</span>
-          <span>0,4</span>
-          <span>0,2</span>
-          <span>0</span>
+          <span>1</span><span>0,8</span><span>0,6</span><span>0,4</span><span>0,2</span><span>0</span>
         </div>
         <div class="plot-box" id="chartPlotBox">
           <div class="grid-lines-y">
@@ -211,11 +206,27 @@
     seller.shopee.com.br – Para sair da tela cheia, arraste de cima para baixo da tela e toque no botão de voltar
   </div>
 
-  <!-- Controle oculto de layout, simulação ao vivo, subida gradual e Top 5 -->
+  <!-- Controle oculto de layout, loja, simulação ao vivo, subida gradual e Top 5 -->
   <div class="size-panel" id="sizePanel">
     <div class="size-panel-header">
       <span>Painel ao Vivo · Controles</span>
       <button type="button" id="closeSizePanel">×</button>
+    </div>
+
+    <div class="control-group">
+      <div class="control-subtitle">Nome da loja</div>
+      <div class="control-row">
+        <input type="text" id="storeNameInput" placeholder="Ex.: Lua Modas" />
+        <button type="button" id="saveStoreNameBtn" class="btn-secondary">Salvar</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="control-subtitle">Vendas de ontem (curva azul)</div>
+      <div class="control-row">
+        <input type="text" id="yesterdaySalesInput" placeholder="Ex.: 1850,00" />
+        <button type="button" id="saveYesterdaySalesBtn" class="btn-secondary">Salvar ontem</button>
+      </div>
     </div>
 
     <div class="control-group">
